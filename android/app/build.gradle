@@ -241,7 +241,8 @@ android {
     defaultConfig {
         // One app per game, keyed by the stable title id (an application id segment starts with a letter).
         applicationId gameDir ? "org.s2arm.game.t${game.titleId.toLowerCase()}" : 'org.s2arm.android'
-        manifestPlaceholders = [appLabel: gameDir ? '@string/game_name' : '@string/app_name',
+        // 共存测试版在掌机桌面上可与原版区分，单游戏和正式构建沿用原名。
+        manifestPlaceholders = [appLabel: gameDir ? '@string/game_name' : (testAppIdSuffix ? 'S2Arm RP5' : '@string/app_name'),
                                 appIcon: gameDir ? (game.launcherIcon == 'game' ? '@mipmap/game_icon' : '@drawable/ic_launcher') : '@drawable/ic_s2arm',
                                 screenOrientation: gameDir ? 'sensorLandscape' : 'unspecified']
         testInstrumentationRunner project.findProperty('s2arm.testRunner') ?: 'org.s2arm.android.GamepadMappingInstrumentation'
