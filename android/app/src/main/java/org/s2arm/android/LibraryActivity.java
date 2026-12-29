@@ -282,23 +282,13 @@ public final class LibraryActivity extends Activity {
         readinessButton.setOnClickListener(v -> showReadiness());
         appSection.addView(readinessButton);
         // 第三方 Vulkan 驱动（Turnip 等）：玩家入口。原生读 <externalFilesDir>/gpu_drivers/selected.txt，下次起局生效。
-        driverImport = new Button(this); driverImport.setText(R.string.gpu_driver_import);
-        driverImport.setOnClickListener(v -> new android.app.AlertDialog.Builder(this)
-            .setTitle(R.string.gpu_driver_import)
-            .setItems(new CharSequence[] {getString(R.string.gpu_driver_zip), getString(R.string.gpu_driver_folder)},
-                (dialog, which) -> startActivityForResult(which == 0
-                    ? new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-                    : new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), which == 0 ? PICK_DRIVER_ZIP : PICK_DRIVER_DIR))
-            .show());
+        driverImport = new Button(this); driverImport.setText(R.string.gpu_driver_manage);
+        driverImport.setOnClickListener(v -> chooseDriver());
         appSection.addView(driverImport);
         driverStatus = new TextView(this); driverStatus.setTextColor(0xFFB0B0B0); driverStatus.setTextSize(12);
         appSection.addView(driverStatus);
         driverClear = new Button(this); driverClear.setText(R.string.gpu_driver_clear);
-        driverClear.setOnClickListener(v -> {
-            GpuDriverImport.clear(this);
-            showDriver();
-            android.widget.Toast.makeText(this, R.string.gpu_driver_cleared, android.widget.Toast.LENGTH_LONG).show();
-        });
+        driverClear.setOnClickListener(v -> switchDriver(null));
         appSection.addView(driverClear);
         showDriver();
         // 调试入口：am start -n <pkg>/.LibraryActivity --es s2arm.debug_gpu_driver_zip <绝对路径>（门开才认）
@@ -967,12 +957,56 @@ public final class LibraryActivity extends Activity {
         driverClear.setVisibility(name == null ? android.view.View.GONE : android.view.View.VISIBLE);
     }
 
+    private void chooseDriver() {
+        String current = GpuDriverImport.current(this);
+        java.util.List<String> drivers = GpuDriverStore.installed(GpuDriverImport.privateRoot(this));
+        java.util.List<String> choices = new java.util.ArrayList<>();
+        choices.add(getString(R.string.gpu_driver_zip));
+        choices.add(getString(R.string.gpu_driver_folder));
+        choices.add((current == null ? "✓  " : "") + getString(R.string.gpu_readiness_system));
+        for (String driver : drivers) choices.add((driver.equals(current) ? "✓  " : "") + driver);
+        new android.app.AlertDialog.Builder(this)
+            .setTitle(R.string.gpu_driver_manage)
+            .setItems(choices.toArray(new String[0]), (dialog, which) -> {
+                if (which >= 2) { switchDriver(which == 2 ? null : drivers.get(which - 3)); return; }
+                startActivityForResult(which == 0
+                    ? new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                    : new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), which == 0 ? PICK_DRIVER_ZIP : PICK_DRIVER_DIR);
+            })
+            .setNegativeButton(R.string.panel_close, null)
+            .show();
+    }
+
+    private void switchDriver(String name) {
+        String message;
+        try {
+            if (name == null) {
+                if (!GpuDriverImport.clear(this)) throw new IOException("cannot clear driver selection");
+                message = getString(R.string.gpu_driver_cleared);
+            } else {
+                File external = GpuDriverImport.externalRoot(this);
+                if (external == null) { show(getString(R.string.gpu_driver_no_external)); return; }
+                GpuDriverStore.select(GpuDriverImport.privateRoot(this), external, name);
+                message = getString(R.string.gpu_driver_selected, name);
+                String warning = GpuDriverImport.knownBadSelected(this);
+                if (warning != null) message += "\n" + getString(R.string.gpu_driver_known_bad, warning);
+            }
+        } catch (IOException | RuntimeException error) {
+            android.util.Log.w("S2Arm", "cannot switch GPU driver", error);
+            message = getString(R.string.gpu_driver_switch_failed);
+        }
+        showDriver();
+        android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show();
+    }
+
     private void importDriver(boolean zip, android.net.Uri picked) {
         driverImport.setEnabled(false);
+        driverClear.setEnabled(false);
         new Thread(() -> {
             GpuDriverImport.Result result = zip ? GpuDriverImport.importZip(this, picked) : GpuDriverImport.importTree(this, picked);
             runOnUiThread(() -> {
                 driverImport.setEnabled(true);
+                driverClear.setEnabled(true);
                 showDriver();
                 android.widget.Toast.makeText(this, driverMessage(result), android.widget.Toast.LENGTH_LONG).show();
             });

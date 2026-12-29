@@ -539,4 +539,7 @@
     <string name="media_copy_left">Les données sur %1$s sont utilisées. Impossible de supprimer l’original.</string>
     <string name="media_move_failed">Échec du déplacement. Vérifiez la carte et l’espace disponible avant de réessayer.</string>
     <string name="media_busy">Données en cours d’utilisation. Réessayez à la fin du jeu ou du transfert.</string>
+    <string name="gpu_driver_manage">Importer ou changer de pilote GPU…</string>
+    <string name="gpu_driver_selected">%1$s sélectionné pour le prochain démarrage du jeu.</string>
+    <string name="gpu_driver_switch_failed">Impossible de changer de pilote. Vérifiez les fichiers et réessayez.</string>
 </resources>

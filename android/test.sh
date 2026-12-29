@@ -783,6 +783,10 @@ s2a_gate_step java -cp "$out/java" org.s2arm.android.GamePackTest
 s2a_gate_step java -cp "$out/java" org.s2arm.android.GameInstallTest
 # 两件套导入（.s2arm + .img）App 侧：扫导入文件夹、配对、.img 同卷改名、版本目录 game.img 链接、起局按头核资源包号
 s2a_gate_step java -cp "$out/java" org.s2arm.android.TwoFileImportTest
+s2a_gate_step javac -encoding UTF-8 -d "$out/java" \
+    "$android_dir/app/src/main/java/org/s2arm/android/GpuDriverStore.java" \
+    "$android_dir/tests/GpuDriverStoreTest.java"
+s2a_gate_step java -cp "$out/java" org.s2arm.android.GpuDriverStoreTest
 # 在手机上出包（OnDevicePack，宿主，无设备）：全新出包目录、出包命令（fd_exec.py 收原件后 exec oneclick.sh）/ two_piece 参数、
 #   桩原件来源 + 桩 guest 走整条流程进「放这里导入」、prod.keys 拷进本次目录、失败不放半个包、断点续传下载（本机 HttpServer）、R2 → GitHub 顺序
 s2a_gate_step javac -encoding UTF-8 -d "$out/java" -cp "$out/java" \

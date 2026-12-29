@@ -316,6 +316,8 @@ final class AndroidDirectorySync { static void sync(File directory) throws IOExc
 # #2926 第三方驱动导入 / GPU 就绪检查：LibraryActivity 只调这些入口；真类要 org.json / ClipboardManager / android.graphics，替身环境里没有
 'org/s2arm/android/GpuDriverImport.java': '''package org.s2arm.android; import android.content.Context; import android.net.Uri; import java.io.File;
 final class GpuDriverImport { enum Reason { OK, NOT_ARCHIVE, TOO_MANY_FILES, TOO_LARGE, NO_META, NO_LIBRARY, NO_EXTERNAL, IO }
+  static File privateRoot(Context c){return new File(c.getFilesDir(),"gpu_drivers");}
+  static File externalRoot(Context c){return new File(c.getExternalFilesDir(null),"gpu_drivers");}
   static final class Result { final Reason reason; final String name, detail, warning; Result(Reason r, String n, String d, String w){reason=r; name=n; detail=d; warning=w;} }
   static String current(Context c){return null;} static String knownBadSelected(Context c){return null;} static boolean clear(Context c){return true;}
   static Result importZip(Context c, Uri u){return new Result(Reason.IO, null, null, null);} static Result importTree(Context c, Uri u){return new Result(Reason.IO, null, null, null);}
@@ -673,7 +675,8 @@ public final class NotificationLaunchProbe {
 STUBS['org/s2arm/android/R.java'] = STUBS['org/s2arm/android/R.java'].replace(
     'int panel_close=', 'int media_internal=9501, media_offline=9502, media_title=9503, media_space=9504, '
     'media_help=9505, media_missing=9506, media_move_to=9507, media_move_confirm=9508, media_move=9509, '
-    'media_moving=9510, media_moved=9511, media_copy_left=9512, media_move_failed=9513, media_busy=9514, panel_close=')
+    'media_moving=9510, media_moved=9511, media_copy_left=9512, media_move_failed=9513, media_busy=9514, '
+    'gpu_driver_manage=9515, gpu_driver_selected=9516, gpu_driver_switch_failed=9517, panel_close=')
 
 STUBS['org/s2arm/android/VolumeProbe.java'] = r'''package org.s2arm.android;
 import java.io.File;

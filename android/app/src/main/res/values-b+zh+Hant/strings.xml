@@ -539,4 +539,7 @@
     <string name="media_copy_left">已改用%1$s，原位置仍有一份副本無法刪除。</string>
     <string name="media_move_failed">移動失敗，請檢查記憶卡與剩餘空間後再試。</string>
     <string name="media_busy">遊戲資料正在使用中，請待遊戲或檔案傳輸結束後再試。</string>
+    <string name="gpu_driver_manage">匯入或切換 GPU 驅動程式…</string>
+    <string name="gpu_driver_selected">已選擇 %1$s，下次啟動遊戲時生效。</string>
+    <string name="gpu_driver_switch_failed">無法切換驅動程式，請檢查驅動程式檔案後重試。</string>
 </resources>

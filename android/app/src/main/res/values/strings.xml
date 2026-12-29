@@ -561,4 +561,7 @@
     <string name="media_copy_left">Now using %1$s. The original copy could not be removed.</string>
     <string name="media_move_failed">Could not move game data. Check both locations and free space, then try again.</string>
     <string name="media_busy">Game data is in use. Try again when the game or transfer finishes.</string>
+    <string name="gpu_driver_manage">Import or switch GPU driver…</string>
+    <string name="gpu_driver_selected">Selected %1$s for the next game launch.</string>
+    <string name="gpu_driver_switch_failed">Could not switch drivers. Check the driver files and try again.</string>
 </resources>

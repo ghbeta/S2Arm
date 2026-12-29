@@ -16,8 +16,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * 第三方 Vulkan 驱动（Turnip 等）的玩家入口：驱动目录放进 <filesDir>/gpu_drivers/<名字>，
@@ -50,7 +48,6 @@ final class GpuDriverImport {
         {"c5ef4bdfab", "Turnip 27.0.0-R3"},
     };
 
-    private static final Pattern LIBRARY = Pattern.compile("\"libraryName\"\\s*:\\s*\"([^\"\\\\/]+)\"");
 
     private GpuDriverImport() { }
 
@@ -213,7 +210,7 @@ final class GpuDriverImport {
     private static Result finish(Context context, File root, String fallbackName) throws IOException {
         File driver = driverRoot(root);
         if (driver == null) return fail(Reason.NO_META, null, null, null);
-        String library = libraryName(driver);
+        String library = GpuDriverStore.libraryName(driver);
         if (library == null || !new File(driver, library).isFile()) return fail(Reason.NO_LIBRARY, null, library, null);
         String name = safeName(driver == root ? fallbackName : driver.getName());
         if (name == null) name = safeName(fallbackName);
@@ -225,31 +222,8 @@ final class GpuDriverImport {
         if (external == null) return fail(Reason.NO_EXTERNAL, name, null, null);
         Files.createDirectories(external.toPath());
 
-        // 换入：旧目录先让位成备份，装好才删；新目录装失败时把旧目录还原（Peanuts 的 .installing 同口径）
-        File parent = privateRoot(context);
-        Files.createDirectories(parent.toPath());
-        File target = new File(parent, name);
-        File backup = new File(parent, name + ".old-" + System.nanoTime());
-        boolean hadOld = target.exists();
-        try {
-            if (hadOld && !target.renameTo(backup)) copyTree(target, backup);
-            if (!driver.renameTo(target)) {
-                copyTree(driver, target);
-                GameMods.deleteTree(driver.toPath());
-            }
-        } catch (IOException | RuntimeException error) {
-            if (hadOld && !target.exists() && backup.exists()) backup.renameTo(target);
-            throw error;
-        }
-        if (hadOld) { try { GameMods.deleteTree(backup.toPath()); } catch (IOException ignored) { } }
-
-        File selected = new File(external, "selected.txt");
-        File tmp = new File(external, "selected.txt.tmp");
-        Files.write(tmp.toPath(), (name + "\n").getBytes(StandardCharsets.UTF_8));
-        if (!tmp.renameTo(selected)) {
-            Files.deleteIfExists(selected.toPath());
-            if (!tmp.renameTo(selected)) throw new IOException("cannot write selected.txt");
-        }
+        File backup = GpuDriverStore.install(privateRoot(context), external, driver, name);
+        deleteQuietly(backup);
         return new Result(Reason.OK, name, null, warning);
     }
 
@@ -285,33 +259,10 @@ final class GpuDriverImport {
         return null;
     }
 
-    private static String libraryName(File driver) {
-        File meta = new File(driver, "meta.json");
-        try {
-            byte[] raw = Files.readAllBytes(meta.toPath());
-            if (raw.length > 1 << 16) return null;
-            Matcher matcher = LIBRARY.matcher(new String(raw, StandardCharsets.UTF_8));
-            return matcher.find() ? matcher.group(1) : null;
-        } catch (IOException unreadable) {
-            return null;
-        }
-    }
-
     private static File workDir(Context context) throws IOException {
         File work = new File(privateRoot(context), ".work-" + System.nanoTime());
         Files.createDirectories(work.toPath());
         return work;
-    }
-
-    private static void copyTree(File from, File to) throws IOException {
-        if (from.isDirectory()) {
-            Files.createDirectories(to.toPath());
-            File[] children = from.listFiles();
-            if (children != null) for (File child : children) copyTree(child, new File(to, child.getName()));
-            return;
-        }
-        Files.createDirectories(to.getParentFile().toPath());
-        Files.copy(from.toPath(), to.toPath());
     }
 
     private static void deleteQuietly(File path) {

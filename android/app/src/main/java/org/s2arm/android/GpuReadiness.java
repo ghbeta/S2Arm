@@ -118,11 +118,11 @@ final class GpuReadiness {
         if (report.empty) return "";
         StringBuilder out = new StringBuilder();
         line(out, "GPU", report.gpu + "  (" + report.vendor + " / " + report.device + ")");
-        line(out, "驱动", report.driver + "  id=" + report.driverId);
+        line(out, "最近设备档案中的驱动", report.driver + "  id=" + report.driverId);
         line(out, "Vulkan", report.api);
         line(out, "设备", report.model + "  " + report.soc + "  Android " + report.android);
         line(out, "档案", report.profile + "  (" + report.provenance + ")");
-        line(out, "当前选择", report.selected);
+        line(out, "下次启动选择", report.selected);
         if (!report.gsVerdict.isEmpty() || !report.tessVerdict.isEmpty())
             line(out, "GS 探测", "gs=" + report.gsVerdict + " tess=" + report.tessVerdict + " source=" + report.probeSource);
         out.append('\n');

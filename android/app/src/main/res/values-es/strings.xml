@@ -539,4 +539,7 @@
     <string name="media_copy_left">Se usa %1$s. No se pudo eliminar el original.</string>
     <string name="media_move_failed">No se pudieron mover los datos. Comprueba la tarjeta y el espacio disponible e inténtalo de nuevo.</string>
     <string name="media_busy">Datos en uso. Espera a que termine el juego o la transferencia.</string>
+    <string name="gpu_driver_manage">Importar o cambiar el controlador…</string>
+    <string name="gpu_driver_selected">Se usará %1$s en el próximo inicio del juego.</string>
+    <string name="gpu_driver_switch_failed">No se pudo cambiar el controlador. Comprueba los archivos y vuelve a intentarlo.</string>
 </resources>

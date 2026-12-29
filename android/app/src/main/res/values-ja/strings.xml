@@ -539,4 +539,7 @@
     <string name="media_copy_left">%1$s を使用中です。元のファイルは削除できませんでした。</string>
     <string name="media_move_failed">移動できません。カードと空き容量を確認して再試行してください。</string>
     <string name="media_busy">ゲームデータを使用中です。ゲームまたは転送が終わってからお試しください。</string>
+    <string name="gpu_driver_manage">GPU ドライバーの読み込み・切り替え…</string>
+    <string name="gpu_driver_selected">次回のゲーム起動時に %1$s を使用します。</string>
+    <string name="gpu_driver_switch_failed">ドライバーを切り替えられません。ファイルを確認して再試行してください。</string>
 </resources>
