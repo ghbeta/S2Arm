@@ -531,4 +531,12 @@
     <string name="media_space">%1$s  ·  空き %2$s</string>
     <string name="media_help">%1$s\n%2$s\n\nAndroid 用に一緒に書き出した .s2arm と .img をこのフォルダにコピーし、ライブラリに戻ると読み込まれます。パソコンにバックアップを残してください。\n\n保存先の変更は新しい読み込みにのみ適用されます。既存のゲームとセーブデータは移動しません。</string>
     <string name="media_missing">「%1$s」が入ったカードを挿入し、更新してください。ファイルを削除した場合は両方を再度読み込んでください。</string>
+    <string name="media_move_to">%1$s に移動</string>
+    <string name="media_move_confirm">%1$s のゲームデータ（%2$s）を移動しますか？ 空き容量は %3$s です。\n\n移動先にある同じゲームのデータは上書きされます。確認後に元のデータを削除します。セーブデータは本体に残ります。移動中はカードを抜かないでください。</string>
+    <string name="media_move">移動</string>
+    <string name="media_moving">コピーと確認中… %1$d%%</string>
+    <string name="media_moved">%1$s に移動しました</string>
+    <string name="media_copy_left">%1$s を使用中です。元のファイルは削除できませんでした。</string>
+    <string name="media_move_failed">移動できません。カードと空き容量を確認して再試行してください。</string>
+    <string name="media_busy">ゲームデータを使用中です。ゲームまたは転送が終わってからお試しください。</string>
 </resources>

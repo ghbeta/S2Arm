@@ -775,6 +775,7 @@ s2a_gate_step javac -encoding UTF-8 -d "$out/java" -cp "$out/java" \
     "$android_dir/app/src/main/java/org/s2arm/android/SaveArchive.java" \
     "$android_dir/app/src/main/java/org/s2arm/android/ImportReceiver.java" \
     "$android_dir/app/src/main/java/org/s2arm/android/TwoFileImport.java" \
+    "$android_dir/app/src/main/java/org/s2arm/android/ImageTransfer.java" \
     "$android_dir/tests/GamePackTest.java" \
     "$android_dir/tests/GameInstallTest.java" \
     "$android_dir/tests/TwoFileImportTest.java"

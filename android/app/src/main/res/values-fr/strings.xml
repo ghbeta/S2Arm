@@ -531,4 +531,12 @@
     <string name="media_space">%1$s  ·  %2$s libres</string>
     <string name="media_help">%1$s\n%2$s\n\nCopiez ici les fichiers .s2arm et .img issus du même export Android. Revenez dans la bibliothèque pour les importer. Gardez une copie sur votre ordinateur.\n\nCe choix concerne les nouveaux imports. Les jeux installés et les sauvegardes restent à leur emplacement actuel.</string>
     <string name="media_missing">Réinsérez la carte qui contient %1$s et actualisez la liste. Si les fichiers ont été supprimés, importez à nouveau les deux fichiers.</string>
+    <string name="media_move_to">Déplacer vers %1$s</string>
+    <string name="media_move_confirm">Déplacer les données de %1$s (%2$s) ? Espace libre : %3$s.\n\nLa copie sur la destination sera remplacée. L’original sera supprimé après vérification. Les sauvegardes restent sur l’appareil. Ne retirez pas la carte.</string>
+    <string name="media_move">Déplacer</string>
+    <string name="media_moving">Copie et vérification… %1$d%%</string>
+    <string name="media_moved">Données déplacées vers %1$s</string>
+    <string name="media_copy_left">Les données sur %1$s sont utilisées. Impossible de supprimer l’original.</string>
+    <string name="media_move_failed">Échec du déplacement. Vérifiez la carte et l’espace disponible avant de réessayer.</string>
+    <string name="media_busy">Données en cours d’utilisation. Réessayez à la fin du jeu ou du transfert.</string>
 </resources>

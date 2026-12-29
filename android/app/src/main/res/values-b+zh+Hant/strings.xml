@@ -531,4 +531,12 @@
     <string name="media_space">%1$s  ·  可用 %2$s</string>
     <string name="media_help">%1$s\n%2$s\n\n將同一次匯出的 Android 版 .s2arm 和 .img 一起複製到此資料夾，回到遊戲庫會自動匯入。請在電腦上保留備份\n\n選擇只影響新匯入的遊戲，已安裝的遊戲和存檔留在原處</string>
     <string name="media_missing">請插回存有「%1$s」的卡並重新整理。若檔案已刪除，請重新匯入兩個檔案</string>
+    <string name="media_move_to">移至%1$s</string>
+    <string name="media_move_confirm">移動《%1$s》的遊戲資料（%2$s）？目的地剩餘 %3$s。\n\n將取代目的地的同款映像檔，驗證通過後才刪除原檔。存檔留在機身。移動期間請勿拔卡。</string>
+    <string name="media_move">移動</string>
+    <string name="media_moving">正在複製及驗證… %1$d%%</string>
+    <string name="media_moved">遊戲資料已移至%1$s</string>
+    <string name="media_copy_left">已改用%1$s，原位置仍有一份副本無法刪除。</string>
+    <string name="media_move_failed">移動失敗，請檢查記憶卡與剩餘空間後再試。</string>
+    <string name="media_busy">遊戲資料正在使用中，請待遊戲或檔案傳輸結束後再試。</string>
 </resources>

@@ -672,7 +672,8 @@ public final class NotificationLaunchProbe {
 
 STUBS['org/s2arm/android/R.java'] = STUBS['org/s2arm/android/R.java'].replace(
     'int panel_close=', 'int media_internal=9501, media_offline=9502, media_title=9503, media_space=9504, '
-    'media_help=9505, media_missing=9506, panel_close=')
+    'media_help=9505, media_missing=9506, media_move_to=9507, media_move_confirm=9508, media_move=9509, '
+    'media_moving=9510, media_moved=9511, media_copy_left=9512, media_move_failed=9513, media_busy=9514, panel_close=')
 
 STUBS['org/s2arm/android/VolumeProbe.java'] = r'''package org.s2arm.android;
 import java.io.File;

@@ -412,6 +412,61 @@ public final class TwoFileImportTest {
         }
     }
 
+    static void moveInstalledImage() throws Exception {
+        Path root = Files.createTempDirectory("s2a-move");
+        try {
+            File priv = root.resolve("private").toFile(), games = new File(priv, "games"), game = new File(games, GID);
+            File primary = root.resolve("phone").toFile(), card = root.resolve("card/games").toFile();
+            File phone = new File(primary, "games"), drop = TwoFileImport.dropDir(primary);
+            drop.mkdirs();
+            Files.writeString(new File(drop, "Game.s2arm").toPath(), "ok " + PID_A + " 20000 one");
+            writeImg(new File(drop, "Game.img"), GID, PID_A, 20000);
+            scan(primary, priv);
+            Path src = phone.toPath().resolve(GID + "/game.img"), dst = card.toPath().resolve(GID + "/game.img");
+            byte[] expected = Files.readAllBytes(src);
+            Path save = Files.writeString(priv.toPath().resolve("save"), "kept");
+            try (GameStorage held = GameStorage.acquireIn(games, GID)) {
+                try { ImageTransfer.move(games, GID, phone, card, null); check(false, "游戏使用中不移动"); }
+                catch (GameStorage.Busy busy) { check(!card.exists() && boots(games), "已拿游戏锁时没写目标卷"); }
+            }
+            Files.createDirectories(dst.getParent());
+            Files.writeString(dst, "previous");
+            try {
+                ImageTransfer.move(games, GID, phone, card, (done, total) -> {
+                    if (done == total / 2) throw new IllegalStateException("interrupted");
+                });
+                check(false, "没有模拟中断");
+            } catch (IllegalStateException expectedFailure) {
+                check(boots(games) && Files.readString(dst).equals("previous") && dst.getParent().toFile().list().length == 1,
+                    "复制中断保留旧目标，删除临时文件，原游戏仍可用");
+            }
+            try {
+                ImageTransfer.move(games, GID, phone, card, (done, total) -> {
+                    if (done == total / 2) {
+                        try (java.io.RandomAccessFile f = new java.io.RandomAccessFile(
+                                dst.resolveSibling(".game.img.moving").toFile(), "rw")) {
+                            f.seek(18432);
+                            f.write(7);
+                        } catch (IOException e) { throw new AssertionError(e); }
+                    }
+                });
+                check(false, "未检出复制损坏");
+            } catch (IOException corrupt) {
+                check(boots(games) && Files.readString(dst).equals("previous") && Files.exists(src),
+                    "镜像头与长度都对但内容不同，读回校验挡住，不切链接");
+            }
+            check(ImageTransfer.move(games, GID, phone, card, null), "移动到卡上完成，清掉原件");
+            check(boots(games) && !Files.exists(src) && GameInstall.installedImage(game).equals(dst.toFile())
+                    && java.util.Arrays.equals(expected, Files.readAllBytes(dst)), "卡上字节相同，启动契约和私有链接都正确");
+            try { ImageTransfer.move(games, GID, phone, card, null); check(false, "不接受过时的源卷"); }
+            catch (IOException stale) { check(!Files.exists(src) && boots(games), "过时的移动操作不覆盖已移好的镜像"); }
+            check(ImageTransfer.move(games, GID, card, phone, null) && boots(games) && !Files.exists(dst)
+                && Files.exists(src) && Files.readString(save).equals("kept"), "移回机身，私有数据不变");
+        } finally {
+            GameInstall.deleteTree(root.toFile());
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         // 下面各段的文件都是刚写的：钟往后拨 1 分钟，「.img 最后一次写入后安静 3 秒」不用真等（⑪ 专门测这一条）
         TwoFileImport.clock = () -> System.currentTimeMillis() + 60_000;
@@ -557,6 +612,7 @@ public final class TwoFileImportTest {
 
         stagedIsRenamed();
         sameVersionOnAnotherVolume();
+        moveInstalledImage();
 
         // ⑧ pairMismatchCannotBoot：绕过拦截 / 负对照（照常拦截）各跑一遍，读数原文打出来
         System.out.println("—— pairMismatchCannotBoot（绕过 pair_mismatch 拦截）");

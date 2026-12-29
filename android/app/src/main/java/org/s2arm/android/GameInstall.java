@@ -731,7 +731,7 @@ final class GameInstall {
     }
 
     // 临时链接放在版本目录外，断电残留也不会成为版本内索引之外的文件。调用方持有游戏锁。
-    private static void replaceImageLink(File gameRoot, File revision, File image) throws IOException {
+    static void replaceImageLink(File gameRoot, File revision, File image) throws IOException {
         Path tmp = new File(gameRoot, ".game.img.next").toPath();
         Files.deleteIfExists(tmp);
         Files.createSymbolicLink(tmp, image.getAbsoluteFile().toPath());

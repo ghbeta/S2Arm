@@ -553,4 +553,12 @@
     <string name="media_space">%1$s  ·  %2$s free</string>
     <string name="media_help">%1$s\n%2$s\n\nCopy both .s2arm and .img files from the same Android export here. Return to the library to import them. Keep a backup on your computer.\n\nThis setting applies to new imports. Your existing games and saves stay where they are.</string>
     <string name="media_missing">Reinsert the card containing %1$s and refresh. If the files are gone, import both files again.</string>
+    <string name="media_move_to">Move to %1$s</string>
+    <string name="media_move_confirm">Move the game data for %1$s (%2$s)? %3$s free.\n\nThis replaces any existing copy there. The original is removed after verification. Saves stay on this device. Keep both locations connected.</string>
+    <string name="media_move">Move</string>
+    <string name="media_moving">Copying and verifying… %1$d%%</string>
+    <string name="media_moved">Game data moved to %1$s</string>
+    <string name="media_copy_left">Now using %1$s. The original copy could not be removed.</string>
+    <string name="media_move_failed">Could not move game data. Check both locations and free space, then try again.</string>
+    <string name="media_busy">Game data is in use. Try again when the game or transfer finishes.</string>
 </resources>

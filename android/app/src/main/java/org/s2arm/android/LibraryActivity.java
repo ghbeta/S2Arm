@@ -1018,13 +1018,22 @@ public final class LibraryActivity extends Activity {
 
     private void hideNotice() { notice.setVisibility(android.view.View.GONE); }
 
-    // ── 删除游戏（12-06 维护者：长按游戏卡片 → 菜单「删除游戏」→ 确认一次；同 iOS 按住图标弹出的位置）。删包与共享存储上的 game.img，存档保留（GameInstall.uninstall）。
-    //    这款在玩、或正在导入时这一项置灰并写明原因（拿不到这款的锁就是物理上删不了）；删完游戏库当场去掉这张卡片
+    // 长按卡片。只对当前安装链接指向的受管镜像提供移动，不能把玩家自选的外部目录当作可清理的源。
     private void gameMenu(String titleId) {
         String name = names.getOrDefault(titleId, titleId);
         int blocked = deleteBlocked(titleId);
-        String label = getString(R.string.library_delete) + (blocked == 0 ? "" : "\n" + getString(blocked));
-        android.widget.ArrayAdapter<String> items = new android.widget.ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, java.util.List.of(label)) {
+        GameMedia media = new GameMedia(this);
+        File image = GameInstall.installedImage(new File(getFilesDir(), "games/" + titleId));
+        File from = media.gamesFor(image, titleId);
+        java.util.List<GameMedia.Volume> targets = new java.util.ArrayList<>();
+        java.util.List<String> labels = new java.util.ArrayList<>();
+        if (from != null && image.isFile()) for (GameMedia.Volume v : media.volumes) {
+            if (from.equals(v.games())) continue;
+            targets.add(v);
+            labels.add(getString(R.string.media_move_to, v.label(this)) + (blocked == 0 ? "" : "\n" + getString(R.string.media_busy)));
+        }
+        labels.add(getString(R.string.library_delete) + (blocked == 0 ? "" : "\n" + getString(blocked)));
+        android.widget.ArrayAdapter<String> items = new android.widget.ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, labels) {
             @Override public boolean areAllItemsEnabled() { return blocked == 0; }
             @Override public boolean isEnabled(int position) { return blocked == 0; }
             @Override public android.view.View getView(int position, android.view.View convert, android.view.ViewGroup parent) {
@@ -1035,7 +1044,18 @@ public final class LibraryActivity extends Activity {
         };
         new android.app.AlertDialog.Builder(this)
             .setTitle(name)
-            .setAdapter(items, (d, w) -> { if (blocked == 0) confirmDelete(titleId, name); })
+            .setAdapter(items, (d, w) -> {
+                if (blocked != 0) return;
+                if (w == targets.size()) { confirmDelete(titleId, name); return; }
+                GameMedia.Volume target = targets.get(w);
+                new android.app.AlertDialog.Builder(this)
+                    .setTitle(getString(R.string.media_move_to, target.label(this)))
+                    .setMessage(getString(R.string.media_move_confirm, name, GameMods.size(image.length()),
+                        GameMods.size(target.root.getUsableSpace())))
+                    .setPositiveButton(R.string.media_move, (dialog, which) -> library.moveImage(titleId, from, target))
+                    .setNegativeButton(R.string.library_delete_cancel, null)
+                    .show();
+            })
             .setNegativeButton(R.string.library_delete_cancel, null)
             .show();
     }

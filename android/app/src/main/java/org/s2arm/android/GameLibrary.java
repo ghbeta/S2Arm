@@ -135,6 +135,32 @@ final class GameLibrary {
         return new GameMedia(context).gamesFor(image, titleId);
     }
 
+    void moveImage(String titleId, File from, GameMedia.Volume target) {
+        worker.execute(() -> {
+            try {
+                // 等待导入期间可能换了卡。重新按卷身份找目标，源链接另在游戏锁内复核。
+                GameMedia media = new GameMedia(context);
+                File to = null;
+                for (GameMedia.Volume v : media.volumes) if (v.id.equals(target.id)) to = v.games();
+                if (to == null || !from.equals(media.gamesFor(GameInstall.installedImage(new File(gamesDir, titleId)), titleId)))
+                    throw new IOException("storage changed before move");
+                int[] last = {-1};
+                boolean removed = ImageTransfer.move(gamesDir, titleId, from, to, (done, total) -> {
+                    int percent = (int) (done * 100 / total);
+                    if (percent == last[0]) return;
+                    last[0] = percent;
+                    listener.onStatus(context.getString(R.string.media_moving, percent));
+                });
+                listener.onStatus(context.getString(removed ? R.string.media_moved : R.string.media_copy_left, target.label(context)));
+                tell("Moved " + titleId + " game.img to " + to + " removedSource=" + removed);
+            } catch (IOException | BootContract.BadGame | RuntimeException e) {
+                tell("Cannot move " + titleId + " game.img: " + e);
+                listener.onStatus(context.getString(e instanceof GameStorage.Busy ? R.string.media_busy : R.string.media_move_failed));
+            }
+            logLibrary();
+        });
+    }
+
     /** 这款的着色器 / 程序缓存（会话状态目录下 direct-cache，GameSession.statePath 只算路径）：删游戏时一并删，可重建 */
     private File shaderCache(String titleId) {
         return new File(GameSession.statePath(context.getFilesDir(), titleId), "direct-cache");
