@@ -52,6 +52,8 @@ final class GameLibrary {
         default void onImportResult(TwoFileImport.Result result) { }
         /** 两件套配上一对、开始解开之前（工作线程上）：界面「正在导入 X（大小）…」。名字不同、按游戏号配上的一对也报。 */
         default void onImportStart(String s2armName, String imgName, long bytes) { }
+        default void onMediaChanged(File root) { }
+        default void onMediaUnavailable() { }
     }
 
     private final Context context;
@@ -105,7 +107,7 @@ final class GameLibrary {
     /** 装好 / 登记好：日志（与电脑回报口）照旧记英文技术行（工具按它认），界面只给玩家一句（同 iOS「已安装完成，祝您玩得愉快」）。 */
     private void reportInstalled(String logText, GameInstall.Result r) {
         // 旧号收尾在报「装好」之前做完：共享存储的旧号文件收掉、每款设置迁到新号（#3306）
-        if (r.retiredTitleId != null) GameInstall.removeMediaFiles(mediaGames(), r.retiredTitleId);
+        removeRetiredImage(r);
         if (r.migratedFromTitleId != null) GameIdentityPrefs.migrate(context, r.migratedFromTitleId, r.titleId);
         tell(logText);
         listener.onStatus(context.getString(r.alreadyActive ? R.string.library_already_installed
@@ -122,10 +124,15 @@ final class GameLibrary {
     /** 删游戏的结论（在工作线程上回调）：error == null 是删掉了、bytes 是腾出的字节；GameStorage.Busy = 这款在玩 / 在导入，什么都没删。 */
     interface Removal { void done(long bytes, IOException error); }
 
-    /** 两件套导入的 game.img 放在共享存储 getExternalMediaDirs()[0]/games/<程序号>/（TwoFileImport.install）；没有共享存储为 null */
-    private File mediaGames() {
-        File[] media = context.getExternalMediaDirs();
-        return media == null || media.length == 0 || media[0] == null ? null : new File(media[0], "games");
+    private void removeRetiredImage(GameInstall.Result result) {
+        if (result.retiredTitleId == null) return;
+        File games = new GameMedia(context).gamesFor(result.retiredImage, result.retiredTitleId);
+        GameInstall.removeMediaFiles(games, result.retiredTitleId);
+    }
+
+    private File mediaGames(String titleId) {
+        File image = GameInstall.installedImage(new File(gamesDir, titleId));
+        return new GameMedia(context).gamesFor(image, titleId);
     }
 
     /** 这款的着色器 / 程序缓存（会话状态目录下 direct-cache，GameSession.statePath 只算路径）：删游戏时一并删，可重建 */
@@ -141,7 +148,7 @@ final class GameLibrary {
         new Thread(() -> {
             File cache = shaderCache(titleId);
             File[] extra = alsoDelete(titleId, false);
-            out.sizes(GameInstall.footprint(gamesDir, mediaGames(), cache, extra, titleId),
+            out.sizes(GameInstall.footprint(gamesDir, mediaGames(titleId), cache, extra, titleId),
                       GameInstall.keptBytes(GameSession.saveRoot(context.getFilesDir(), titleId), cache, extra[0], extra[1]));
         }, "S2Arm-footprint").start();
     }
@@ -157,7 +164,7 @@ final class GameLibrary {
     void uninstall(String titleId, boolean saves, Removal out) {
         worker.execute(() -> {
             try {
-                long bytes = GameInstall.uninstall(gamesDir, mediaGames(), shaderCache(titleId), alsoDelete(titleId, saves), titleId);
+                long bytes = GameInstall.uninstall(gamesDir, mediaGames(titleId), shaderCache(titleId), alsoDelete(titleId, saves), titleId);
                 tell("Uninstalled " + titleId + ": freed " + bytes + " bytes, " + (saves ? "saves deleted" : "saves kept"));
                 out.done(bytes, null);
             } catch (IOException error) {
@@ -262,6 +269,8 @@ final class GameLibrary {
     }
 
     private String dropScanned;   // 只在 worker 线程读写：上次扫两件套之后导入文件夹的样子（TwoFileImport.settled）
+    private List<File> lastVolumes = List.of();
+    private File lastDropRoot;
     private final java.util.concurrent.atomic.AtomicBoolean pollQueued = new java.util.concurrent.atomic.AtomicBoolean();
 
     /**
@@ -272,30 +281,39 @@ final class GameLibrary {
         if (selectedTitle != null || !pollQueued.compareAndSet(false, true)) return;
         worker.execute(() -> {
             pollQueued.set(false);
-            File[] media = context.getExternalMediaDirs();
-            if (media == null || media.length == 0 || media[0] == null) return;
-            String now = TwoFileImport.settled(media[0]);
-            if (now == null || now.equals(dropScanned)) return;
+            GameMedia media = new GameMedia(context);
+            File root = media.root();
+            // 即使导入夹没有变化，插拔非当前卷也要重查装在该卷的游戏。
+            boolean changed = !media.roots().equals(lastVolumes) || !java.util.Objects.equals(root, lastDropRoot);
+            String now = root == null ? null : TwoFileImport.settled(root);
+            if (!changed && (now == null || now.equals(dropScanned))) return;
             tell("Import folder changed and nothing is still copying: scanning two-file imports");
-            try { importTwoFiles(); }
+            try { importTwoFiles(media); }
             catch (RuntimeException error) { tell("Two-file import scan failed: " + error); }
             logLibrary();
         });
     }
 
-    /** 两件套导入：扫「放这里导入」（getExternalMediaDirs()[0]/放这里导入/）。在 worker 线程上；文件夹空着时不碰原生库。 */
-    private void importTwoFiles() {
-        File[] media = context.getExternalMediaDirs();
-        if (media == null || media.length == 0 || media[0] == null) return;
-        try { importTwoFilesIn(media[0]); }
-        finally { dropScanned = TwoFileImport.settled(media[0]); }   // 扫完的样子（成功的已挪走、失败的留着）：没再变就不再扫
+    private void importTwoFiles() { importTwoFiles(new GameMedia(context)); }
+
+    /** 本次导入固定使用一个卷，避免两件套跨卷配对、切换位置后误消费另一卷的文件。 */
+    private void importTwoFiles(GameMedia media) {
+        lastVolumes = media.roots();
+        File root = lastDropRoot = media.root();
+        listener.onMediaChanged(root);
+        if (root == null) {
+            dropScanned = null;
+            return;
+        }
+        try { importTwoFilesIn(root); }
+        finally { dropScanned = TwoFileImport.settled(root); }
     }
 
-    private void importTwoFilesIn(File media0) {
-        File[] media = {media0};
-        TwoFileImport.scan(media[0], context.getFilesDir(), this::stageNative, progress(), new TwoFileImport.Listener() {
+    private void importTwoFilesIn(File media) {
+        TwoFileImport.scan(media, context.getFilesDir(), this::stageNative, progress(), new TwoFileImport.Listener() {
             @Override public void result(TwoFileImport.Result result, GameInstall.Result installed) {
                 // 玩家看到的那句由界面按结果码出（ImportNotice），这里只写日志
+                if (installed != null) removeRetiredImage(installed);
                 if (installed != null && installed.migratedFromTitleId != null) GameIdentityPrefs.migrate(context, installed.migratedFromTitleId, installed.titleId);
                 if (installed != null) tell("Game " + outcome(installed) + " from " + TwoFileImport.DROP + "/" + result.file);
                 else tell(result.toString());
@@ -342,8 +360,11 @@ final class GameLibrary {
     /** 用 S2Arm 打开的 .s2arm（ACTION_VIEW / ACTION_SEND）：拷进「放这里导入」再扫；缺 .img 时扫描报 missing_img。 */
     void receiveOpened(Uri uri) {
         worker.execute(() -> {
-            File[] media = context.getExternalMediaDirs();
-            if (media == null || media.length == 0 || media[0] == null) return;
+            GameMedia media = new GameMedia(context);
+            if (media.root() == null) {
+                listener.onMediaUnavailable();
+                return;
+            }
             String name = null;
             try (Cursor c = context.getContentResolver().query(uri, new String[] {android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
                 if (c != null && c.moveToNext()) name = c.getString(0);
@@ -352,12 +373,12 @@ final class GameLibrary {
             }
             try (java.io.InputStream in = context.getContentResolver().openInputStream(uri)) {
                 if (in == null) throw new IOException("cannot open " + uri);
-                tell("Received " + TwoFileImport.receive(media[0], name, in).getName() + " into " + TwoFileImport.DROP);
+                tell("Received " + TwoFileImport.receive(media.root(), name, in).getName() + " into " + TwoFileImport.DROP);
             } catch (IOException | RuntimeException error) {
                 failure("Opened .s2arm not received: " + error.getMessage(), R.string.player_err_import, error);
                 return;
             }
-            importTwoFiles();
+            importTwoFiles(media);
             logLibrary();
         });
     }

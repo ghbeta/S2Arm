@@ -20,6 +20,15 @@ LIBRARY_ACTIVITY = JAVA / 'org/s2arm/android/LibraryActivity.java'
 
 STUBS = {
 'android/os/Parcelable.java': '''package android.os; public interface Parcelable {}''',
+'android/os/storage/StorageManager.java': '''package android.os.storage;
+ public class StorageManager { public StorageVolume getStorageVolume(java.io.File f){return new StorageVolume(f.getName());} }''',
+'android/os/storage/StorageVolume.java': '''package android.os.storage;
+ public class StorageVolume {
+  private final String name; StorageVolume(String name){this.name=name;}
+  public boolean isPrimary(){return name.equals("media");}
+  public String getUuid(){return isPrimary()?null:name;}
+  public String getDescription(android.content.Context c){return name;}
+ }''',
 'android/os/ParcelFileDescriptor.java': '''package android.os; public class ParcelFileDescriptor implements java.io.Closeable {
  public int getFd(){return -1;} public long getStatSize(){return -1;} public void close(){} }''',
 'android/net/LocalServerSocket.java': '''package android.net; public class LocalServerSocket implements java.io.Closeable { public LocalServerSocket(String n) throws java.io.IOException {} public LocalSocket accept() throws java.io.IOException { throw new java.io.IOException("closed"); } public void close() throws java.io.IOException {} }''',
@@ -54,7 +63,9 @@ STUBS = {
  public class Context { public static final String CLIPBOARD_SERVICE="clipboard"; public Object getSystemService(String n){return CLIPBOARD_SERVICE.equals(n)?new ClipboardManager():null;}
  public static String packageName="fixture"; public static int flags; public final File root; public Context(File root){this.root=root;}
  public File getExternalFilesDir(String s){return new File(root,"external");} public File getFilesDir(){return new File(root,"internal");}
- public File[] getExternalMediaDirs(){return new File[] {new File(root,"media")};}
+ public <T> T getSystemService(Class<T> c){return c.cast(new android.os.storage.StorageManager());}
+ public File[] volumes;
+ public File[] getExternalMediaDirs(){return volumes==null?new File[] {new File(root,"media")}:volumes;}
  public Context getApplicationContext(){return this;} public File getCacheDir(){return new File(root,"cache");}
  public File getCodeCacheDir(){return new File(root,"code-cache");}
  public ContentResolver getContentResolver(){return new ContentResolver();} public PackageManager getPackageManager(){return new PackageManager();}
@@ -63,6 +74,7 @@ STUBS = {
  public SharedPreferences getSharedPreferences(String name,int mode){if(mode!=MODE_PRIVATE)throw new AssertionError("unexpected preference mode");
   String key=root.getAbsolutePath()+"/"+name; return prefs.computeIfAbsent(key,k->new MemoryPreferences());}
  public final String getString(int id,Object... args){if(id>=7&&id<=15||id>=113&&id<=115||id>=134&&id<=138||id>=193&&id<=197||id==9001||id>=9401&&id<=9421)return "L"+id;   // 游戏库页面文案（115：导入进度；134–138：原地使用；193–197：装好的玩家句与原地核对进度；9401–9421：App 设置面板的第三方驱动 / GPU 就绪检查行，#2926；9001：面板「✕ 关闭」）
+  if(id>=9501&&id<=9520)return "MEDIA"+id;
   if(id>=100&&id<113||id>=130&&id<=133)return id==100?"PLAYER_ERR "+java.util.Arrays.toString(args):"E"+id;   // PlayerError 玩家文案（130–133：原地读取的报错）；116–118 保存诊断不许被要
   throw new AssertionError("diagnostic string unexpectedly requested");}
  private static class MemoryPreferences implements SharedPreferences {
@@ -151,6 +163,7 @@ STUBS = {
  final class LibraryShelf extends View { interface Listener { void play(String titleId); void openGameSettings(); void openControllers(); void openSettings(); void refreshImports(); void importHelp(); void packOnPhone(); void longPress(String titleId); }
  static final java.util.List<String> added=new java.util.ArrayList<>();
  static Listener listener;
+ void showImportFolder(File root){}
  LibraryShelf(Context c,Listener l){listener=l;} void addGame(String titleId,String name,File art){added.add(titleId);} void setReady(String titleId,boolean ready){} String selectedId(){return null;} void refreshPlaytime(){}
  void select(String titleId){} void removeGame(String titleId){added.remove(titleId);} }'''
 ,
@@ -657,7 +670,53 @@ public final class NotificationLaunchProbe {
 }
 '''
 
+STUBS['org/s2arm/android/R.java'] = STUBS['org/s2arm/android/R.java'].replace(
+    'int panel_close=', 'int media_internal=9501, media_offline=9502, media_title=9503, media_space=9504, '
+    'media_help=9505, media_missing=9506, panel_close=')
+
+STUBS['org/s2arm/android/VolumeProbe.java'] = r'''package org.s2arm.android;
+import java.io.File;
+import java.nio.file.*;
+public class VolumeProbe {
+ static void scan(GameLibrary library) throws Exception {
+  ReportProbe.Sink sink = new ReportProbe.Sink();
+  library.scanImports(null, sink);
+  sink.await();
+ }
+ public static void main(String[] args) throws Exception {
+  Path root = Files.createDirectories(Paths.get(args[0]));
+  android.content.Context c = new android.content.Context(root.toFile());
+  File primary = root.resolve("media").toFile(), card = root.resolve("AA01-0001").toFile();
+  File other = root.resolve("BB02-0002").toFile();
+  c.volumes = new File[] {primary, null, other, card};
+  c.getSharedPreferences("game_media", 0).edit().putString("volume", "AA01-0001").apply();
+  GameLibrary library = new GameLibrary(c, text -> {});
+  try {
+   scan(library);
+   if (!TwoFileImport.dropDir(card).isDirectory()) throw new AssertionError("selected card was not scanned");
+   if (TwoFileImport.dropDir(primary).exists() || TwoFileImport.dropDir(other).exists()) throw new AssertionError("wrong volume");
+   c.volumes = new File[] {primary, other};
+   scan(library);
+   if (TwoFileImport.dropDir(primary).exists() || TwoFileImport.dropDir(other).exists()) throw new AssertionError("silently changed volume after removal");
+   Files.delete(TwoFileImport.dropDir(card).toPath());
+   c.volumes = new File[] {primary, card, other};
+   scan(library);
+   if (!TwoFileImport.dropDir(card).isDirectory()) throw new AssertionError("card index changed after reinsertion");
+   c.getSharedPreferences("game_media", 0).edit().remove("volume").apply();
+   scan(library);
+   if (!TwoFileImport.dropDir(primary).isDirectory()) throw new AssertionError("default should still be primary");
+   System.out.println("PASS media selection");
+  } finally { library.close(); }
+ }
+}'''
+
+
 class GameLibraryImportTest(unittest.TestCase):
+    def test_selected_media_volume(self):
+        result = self.run_contract(probe='org.s2arm.android.VolumeProbe')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('PASS media selection', result.stdout)
+
     def run_contract(self, automatic_scan=False, missing_receipt=False, missing_fingerprint=False, w2=False, bypass_admission=False, preferences_not_published=False, library_as_status=False, probe=None, report_dropped=False):
         with tempfile.TemporaryDirectory(prefix='s2a-library-import-') as temporary:
             base = Path(temporary)

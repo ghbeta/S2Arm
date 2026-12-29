@@ -525,4 +525,10 @@
     <string name="gpu_readiness_system">Pilote du système</string>
     <string name="gpu_readiness_empty">Pas encore de profil d\'appareil. Lancez un jeu une fois, puis rouvrez cette page.</string>
     <string name="gpu_driver_known_bad">Remarque : %1$s est une version connue pour poser problème (image rayée ou menus cassés sur certains téléphones Adreno). Importé quand même ; choisissez un autre pilote si le jeu s\'affiche mal.</string>
+    <string name="media_internal">Stockage interne</string>
+    <string name="media_offline">Réinsérez la carte ou choisissez un autre emplacement dans les réglages de l’application</string>
+    <string name="media_title">Stockage des jeux…</string>
+    <string name="media_space">%1$s  ·  %2$s libres</string>
+    <string name="media_help">%1$s\n%2$s\n\nCopiez ici les fichiers .s2arm et .img issus du même export Android. Revenez dans la bibliothèque pour les importer. Gardez une copie sur votre ordinateur.\n\nCe choix concerne les nouveaux imports. Les jeux installés et les sauvegardes restent à leur emplacement actuel.</string>
+    <string name="media_missing">Réinsérez la carte qui contient %1$s et actualisez la liste. Si les fichiers ont été supprimés, importez à nouveau les deux fichiers.</string>
 </resources>

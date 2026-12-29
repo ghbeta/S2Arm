@@ -525,4 +525,10 @@
     <string name="gpu_readiness_system">系統驅動程式</string>
     <string name="gpu_readiness_empty">還沒有裝置檔案：先啟動一次遊戲，再回來查看。</string>
     <string name="gpu_driver_known_bad">注意：%1$s 是已知有問題的版本（部分 Adreno 機型會出現條紋畫面或選單破損）。仍已匯入；遊戲畫面不對時請換一個驅動程式。</string>
+    <string name="media_internal">裝置儲存空間</string>
+    <string name="media_offline">請插回原卡，或在 App 設定中重選遊戲儲存位置</string>
+    <string name="media_title">遊戲儲存位置…</string>
+    <string name="media_space">%1$s  ·  可用 %2$s</string>
+    <string name="media_help">%1$s\n%2$s\n\n將同一次匯出的 Android 版 .s2arm 和 .img 一起複製到此資料夾，回到遊戲庫會自動匯入。請在電腦上保留備份\n\n選擇只影響新匯入的遊戲，已安裝的遊戲和存檔留在原處</string>
+    <string name="media_missing">請插回存有「%1$s」的卡並重新整理。若檔案已刪除，請重新匯入兩個檔案</string>
 </resources>

@@ -248,16 +248,18 @@ public final class PackActivity extends Activity {
 
     /**
      * 开工前的空间提示（#2656，只提示、不拦）：原件多大、出包期间还要多少空闲（峰值 − 原件，OnDevicePack.peakBytes）、手机现在剩多少。
-     * 剩余按 App 媒体目录所在的盘量（导入目录、出包工作目录、原件都在这块内部存储上）。
+     * 工作目录固定在机身，成品和导入夹跟随选择。分卷时单列成品卷的可用空间。
      * copyBytes：.nup 出包前要整份复制进应用私有目录（PackSource.stageNup），峰值另加这么多。
      */
     static String spaceNote(android.content.Context c, long sourceBytes, long copyBytes) {
-        java.io.File[] media = c.getExternalMediaDirs();
-        java.io.File where = media.length > 0 && media[0] != null ? media[0] : c.getFilesDir();
-        long free = new android.os.StatFs(where.getPath()).getAvailableBytes();
-        return c.getString(R.string.odpack_space, android.text.format.Formatter.formatShortFileSize(c, sourceBytes),
+        GameMedia.Volume media = new GameMedia(c).selected;
+        if (media == null) return c.getString(R.string.media_offline);
+        long free = new android.os.StatFs(c.getFilesDir().getPath()).getAvailableBytes();
+        String text = c.getString(R.string.odpack_space, android.text.format.Formatter.formatShortFileSize(c, sourceBytes),
             android.text.format.Formatter.formatShortFileSize(c, OnDevicePack.peakBytes(sourceBytes) - sourceBytes + copyBytes),
             android.text.format.Formatter.formatShortFileSize(c, free));
+        return media.primary() ? text : text + "\n" + c.getString(R.string.media_space,
+            media.label(c), android.text.format.Formatter.formatShortFileSize(c, media.root.getUsableSpace()));
     }
 
     /**

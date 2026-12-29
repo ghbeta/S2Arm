@@ -525,4 +525,10 @@
     <string name="gpu_readiness_system">システムのドライバー</string>
     <string name="gpu_readiness_empty">デバイスプロファイルがまだありません。一度ゲームを起動してから、もう一度開いてください。</string>
     <string name="gpu_driver_known_bad">注意：%1$s は問題が知られているビルドです（一部の Adreno 端末で縞模様の画面やメニューの崩れ）。そのまま読み込みました。表示がおかしい場合は別のドライバーを選んでください。</string>
+    <string name="media_internal">内部ストレージ</string>
+    <string name="media_offline">元のカードを挿入するか、アプリ設定で保存先を選び直してください</string>
+    <string name="media_title">ゲームの保存先…</string>
+    <string name="media_space">%1$s  ·  空き %2$s</string>
+    <string name="media_help">%1$s\n%2$s\n\nAndroid 用に一緒に書き出した .s2arm と .img をこのフォルダにコピーし、ライブラリに戻ると読み込まれます。パソコンにバックアップを残してください。\n\n保存先の変更は新しい読み込みにのみ適用されます。既存のゲームとセーブデータは移動しません。</string>
+    <string name="media_missing">「%1$s」が入ったカードを挿入し、更新してください。ファイルを削除した場合は両方を再度読み込んでください。</string>
 </resources>

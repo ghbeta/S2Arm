@@ -186,6 +186,11 @@ public final class LibraryActivity extends Activity {
         Button importButton = new Button(this); importButton.setText(R.string.import_games);
         importButton.setOnClickListener(v -> showImportHelp());
         appSection.addView(importButton);
+        Button storage = new Button(this);
+        storage.setText(R.string.media_title);
+        storage.setAllCaps(false);
+        storage.setOnClickListener(v -> chooseMedia());
+        appSection.addView(storage);
         // 在手机上出包（Beta）：玩家选自己放原件 + prod.keys 的目录、原地读，出好的两件套进「放这里导入」由上面的导入接手（PackActivity / PackService）
         Button packButton = new Button(this); packButton.setText(R.string.odpack_entry);
         packButton.setAllCaps(false);   // 按钮缺省全大写会把「Beta」显示成「BETA」（库页卡片上那颗同样关了）
@@ -449,6 +454,17 @@ public final class LibraryActivity extends Activity {
         setContentView(root);
         guide = FirstRunGuide.showIfFirst(this);   // 第一次显示库页：三页引导（设置 / 金手指 / 故障报修在哪），看过不再弹
         library = new GameLibrary(getApplicationContext(), new GameLibrary.Listener() {
+            @Override public void onMediaChanged(java.io.File root) {
+                runOnUiThread(() -> { if (!isDestroyed()) shelf.showImportFolder(root); });
+            }
+            @Override public void onMediaUnavailable() {
+                runOnUiThread(() -> {
+                    if (isDestroyed()) return;
+                    hideOpening();
+                    show(getString(R.string.media_offline));
+                    chooseMedia();
+                });
+            }
             @Override public void onStatus(String text) { runOnUiThread(() -> {
                 if (isDestroyed()) return;   // 库清单只进日志（GameLibrary.logLibrary），这里收到的都是给玩家看的状态
                 status.setText(importing == null ? text : importing + "\n" + text);   // 两件套导入中的进度（GB / MB）跟在「正在导入 X」下面
@@ -527,10 +543,31 @@ public final class LibraryActivity extends Activity {
 
     // ---- 两件套导入（「放这里导入」）----
 
+    private void chooseMedia() {
+        GameMedia media = new GameMedia(this);
+        if (media.volumes.isEmpty()) { show(getString(R.string.media_offline)); return; }
+        CharSequence[] choices = new CharSequence[media.volumes.size()];
+        for (int i = 0; i < choices.length; i++) {
+            GameMedia.Volume v = media.volumes.get(i);
+            choices[i] = (v == media.selected ? "✓  " : "") + getString(R.string.media_space,
+                v.label(this), GameMods.size(v.root.getUsableSpace()));
+        }
+        new android.app.AlertDialog.Builder(this)
+            .setTitle(R.string.media_title)
+            .setItems(choices, (dialog, which) -> {
+                GameMedia.Volume selected = media.volumes.get(which);
+                selected.select(this);
+                refreshImports();
+                showImportHelp();
+            })
+            .setNegativeButton(R.string.import_dismiss, null)
+            .show();
+    }
+
     private String folderShown() {
-        java.io.File[] media = getExternalMediaDirs();
-        return ImportFolder.shown(media == null || media.length == 0 ? null : media[0],
-            android.os.Environment.getExternalStorageDirectory(), getPackageName());
+        java.io.File root = new GameMedia(this).root();
+        if (root == null) return getString(R.string.media_offline);
+        return ImportFolder.shown(root, android.os.Environment.getExternalStorageDirectory(), getPackageName());
     }
 
     /** 「刷新」：马上再扫一遍导入文件夹（同回到前台时那一遍）。 */
@@ -548,9 +585,14 @@ public final class LibraryActivity extends Activity {
 
     /** 导入说明（空库「怎么拷进来」、App 设置「导入游戏…」、过场里的「怎么拷进来」同一页）：位置 + 几种拷法，附「刷新」。 */
     private void showImportHelp() {
+        GameMedia media = new GameMedia(this);
+        boolean localCopy = getPackageName().endsWith(".w2") || media.selected != null && !media.selected.primary();
         new android.app.AlertDialog.Builder(this)
             .setTitle(R.string.import_how_title)
-            .setMessage(getString(R.string.import_how_text, folderShown()))
+            .setMessage(media.selected == null ? getString(R.string.media_offline)
+                : localCopy ? getString(R.string.media_help, media.selected.label(this), folderShown())
+                : getString(R.string.import_how_text, folderShown()))
+            .setNeutralButton(R.string.media_title, (dialog, which) -> chooseMedia())
             .setPositiveButton(R.string.import_refresh, (dialog, which) -> refreshImports())
             .setNegativeButton(R.string.import_dismiss, null)
             .show();
@@ -1050,7 +1092,9 @@ public final class LibraryActivity extends Activity {
             String name = names.getOrDefault(titleId, titleId);
             new android.app.AlertDialog.Builder(this)
                 .setTitle(R.string.library_image_missing_title)
-                .setMessage(getString(R.string.library_image_missing_text, name, folderShown()))
+                .setMessage(new GameMedia(this).volumes.size() > 1 || getPackageName().endsWith(".w2")
+                    ? getString(R.string.media_missing, name)
+                    : getString(R.string.library_image_missing_text, name, folderShown()))
                 .setPositiveButton(R.string.import_refresh, (d, w) -> refreshImports())
                 .setNegativeButton(R.string.import_dismiss, null)
                 .show();

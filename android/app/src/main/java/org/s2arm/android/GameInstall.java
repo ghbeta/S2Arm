@@ -64,7 +64,7 @@ final class GameInstall {
         default File image() { return null; }
     }
 
-    /** source 加上 game.img 的位置（TwoFileImport：.img 已同卷改名到 media/games/&lt;程序号&gt;/game.img）。 */
+    /** source 加上 game.img 在该卷上的最终位置。 */
     static Source withImage(Source source, File image) {
         return new Source() {
             @Override public InputStream open(String path) throws IOException { return source.open(path); }
@@ -109,6 +109,7 @@ final class GameInstall {
         boolean linked;                  // revision files are hard links to shared objects (else plain copies)
         String inPlaceRoot;              // 原地来源的根（内容没复制），否则 null
         String retiredTitleId;           // 旧应用号安装目录迁到程序本体号后删掉的旧号（没有迁移 = null）
+        File retiredImage;               // 删除旧版本目录前读出的链接，旧镜像可能在另一卷
         String migratedFromTitleId;      // 这次装包从哪个旧应用号迁过来（存档已迁；每款设置由有 Context 的一层用 GameIdentityPrefs 迁）；没有 = null
         Result(String titleId, String contentRoot, String previousContentRoot, GamePack.Info info, boolean alreadyActive) {
             this.titleId = titleId; this.contentRoot = contentRoot; this.previousContentRoot = previousContentRoot;
@@ -286,6 +287,16 @@ final class GameInstall {
 
     static Result install(File gamesDir, Source source, Progress progress, Linker linker)
             throws GamePack.BadPack, BootContract.BadGame, IOException {
+        return install(gamesDir, source, progress, linker, null);
+    }
+
+    static Result installPair(File gamesDir, File stage, File image, File target, Progress progress)
+            throws GamePack.BadPack, BootContract.BadGame, IOException {
+        return install(gamesDir, withImage(staged(stage), target), progress, HARD_LINK, image);
+    }
+
+    private static Result install(File gamesDir, Source source, Progress progress, Linker linker, File incoming)
+            throws GamePack.BadPack, BootContract.BadGame, IOException {
         File library = libraryDirectory(gamesDir);
         byte[] manifest = required(source, "manifest.json");
         byte[] index = required(source, "index.tsv");
@@ -308,7 +319,32 @@ final class GameInstall {
         boolean migrate = oldTitle != null && !oldTitle.isEmpty() && !oldTitle.equals(info.titleId);
         try (GameStorage lease = GameStorage.acquireIn(library, info.titleId);
              GameStorage oldLease = migrate ? GameStorage.acquireIn(library, oldTitle) : null) {
-            Result result = installLocked(library, source, progress, linker, manifest, index, artifact, entries, contentRoot, info);
+            // 镜像换入、改链接与旧镜像回滚都必须在本款锁内，否则游戏进程可能打开还没核过的镜像。
+            File target = source.image(), backup = null;
+            if (incoming != null) {
+                File dir = target.getParentFile();
+                if (!info.titleId.equals(dir.getName())) throw new GamePack.BadPack("image title differs from staged program");
+                if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("cannot create " + dir);
+                if (target.exists()) {
+                    backup = new File(dir, BootContract.IMAGE + ".prev");
+                    if (!target.renameTo(backup)) throw new IOException("cannot back up " + target);
+                }
+                if (!incoming.renameTo(target)) {
+                    if (backup != null && !backup.renameTo(target)) throw new IOException("cannot restore " + backup);
+                    throw new IOException("cannot move image from " + incoming + " to " + target);
+                }
+            }
+            Result result;
+            try {
+                result = installLocked(library, source, progress, linker, manifest, index, artifact, entries, contentRoot, info);
+            } catch (GamePack.BadPack | BootContract.BadGame | IOException | RuntimeException e) {
+                if (incoming != null) {
+                    if (!target.renameTo(incoming)) e.addSuppressed(new IOException("cannot return " + target));
+                    else if (backup != null && !backup.renameTo(target)) e.addSuppressed(new IOException("cannot restore " + backup));
+                }
+                throw e;
+            }
+            if (backup != null && !backup.delete()) System.err.println("S2Arm: old image retained at " + backup);
             if (migrate) migrateIdentity(library, info, result);
             return result;
         }
@@ -481,6 +517,7 @@ final class GameInstall {
                 BootContract.Game old = BootContract.open(oldRoot);
                 byte[] npdm = GamePack.read(new File(old.contentDir(oldRoot), old.npdm));
                 if (GamePack.programId(npdm) == Long.parseUnsignedLong(newTitle, 16)) {
+                    result.retiredImage = installedImage(oldRoot);
                     deleteTree(oldRoot);
                     result.retiredTitleId = oldTitle;
                 }
@@ -513,14 +550,26 @@ final class GameInstall {
         String[] proof = readDelta(source, entries, contentRoot);
         // 同一内容根、但当前是原地登记：这次是复制进私有目录，照常装（换掉原地登记）
         boolean samePrivateRevision = current != null && contentRoot.equals(previous) && active.isDirectory() && !inPlace(active);
-        if (samePrivateRevision && GamePack.sha256(artifact).equals(current.artifactSha256)) {
-            Result same = new Result(info.titleId, contentRoot, previous, info, true);
-            same.resourceDelta = proof != null;
-            return same;
+        if (samePrivateRevision) {
+            // 同一份两件套经另一卷重导时，内容根与构建描述都可相同。复用版本前仍要核对镜像并更新链接。
+            File image = source.image();
+            File before = image == null ? null : installedImage(gameRoot);
+            boolean change = image != null && !image.getAbsoluteFile().equals(before);
+            if (image != null) checkImage(index, image);
+            try {
+                if (change) replaceImageLink(gameRoot, active, image);
+                if (!GamePack.sha256(artifact).equals(current.artifactSha256))
+                    return refreshArtifact(gameRoot, current, artifact, info);
+                Result same = new Result(info.titleId, contentRoot, previous, info, true);
+                same.resourceDelta = proof != null;
+                return same;
+            } catch (IOException | BootContract.BadGame | RuntimeException e) {
+                if (change && before != null) try { replaceImageLink(gameRoot, active, before); }
+                catch (IOException rollback) { e.addSuppressed(rollback); }
+                throw e;
+            }
         }
         DeltaSource delta = proof == null ? null : deltaSource(gameRoot, current, source, entries, proof);
-        if (samePrivateRevision)
-            return refreshArtifact(gameRoot, current, artifact, info);
         if (delta != null) source = delta;
 
         Result result = new Result(info.titleId, contentRoot, contentRoot.equals(previous) ? null : previous, info, false);
@@ -664,6 +713,33 @@ final class GameInstall {
         File img = source.image();
         if (img == null) throw new GamePack.BadPack("package lists game.img but no .img was given (put <name>.img beside <name>.s2arm)");
         Files.createSymbolicLink(new File(staging, BootContract.IMAGE).toPath(), img.getAbsoluteFile().toPath());
+    }
+
+    /** 只读链接本身，拔卡后也能认出原来装在哪一卷。 */
+    static File installedImage(File gameRoot) {
+        try {
+            File revision = new File(gameRoot, BootContract.readCurrent(gameRoot).revisionDir);
+            Path link = new File(revision, BootContract.IMAGE).toPath();
+            return Files.isSymbolicLink(link) ? Files.readSymbolicLink(link).toFile() : null;
+        } catch (IOException | BootContract.BadGame e) { return null; }
+    }
+
+    private static void checkImage(byte[] index, File image) throws IOException, BootContract.BadGame {
+        String[] row = BootContract.imageRow(new java.io.ByteArrayInputStream(index));
+        if (row == null) throw new BootContract.BadGame("no game.img entry in index.tsv");
+        BootContract.checkImage(image, Long.parseLong(row[0]), row[1]);
+    }
+
+    // 临时链接放在版本目录外，断电残留也不会成为版本内索引之外的文件。调用方持有游戏锁。
+    private static void replaceImageLink(File gameRoot, File revision, File image) throws IOException {
+        Path tmp = new File(gameRoot, ".game.img.next").toPath();
+        Files.deleteIfExists(tmp);
+        Files.createSymbolicLink(tmp, image.getAbsoluteFile().toPath());
+        try {
+            Files.move(tmp, new File(revision, BootContract.IMAGE).toPath(),
+                StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            directorySync.sync(revision);
+        } finally { Files.deleteIfExists(tmp); }
     }
 
     private static void requireRealDirectory(Path dir) throws IOException {

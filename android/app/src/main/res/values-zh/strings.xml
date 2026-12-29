@@ -544,4 +544,10 @@
     <string name="gpu_readiness_system">系统驱动</string>
     <string name="gpu_readiness_empty">还没有设备档案：先启动一局游戏，再看这里。</string>
     <string name="gpu_driver_known_bad">注意：%1$s 是已知有问题的版本（部分 Adreno 机型会花屏、菜单破损）。仍然导入了；游戏画错就换一个驱动。</string>
+    <string name="media_internal">机身存储</string>
+    <string name="media_offline">请插回原卡，或在 App 设置里重选游戏存储位置</string>
+    <string name="media_title">游戏存储位置…</string>
+    <string name="media_space">%1$s  ·  可用 %2$s</string>
+    <string name="media_help">%1$s\n%2$s\n\n把同一次安卓导出的 .s2arm 和 .img 一起拷到这个文件夹，回游戏库自动导入。请在电脑上保留备份\n\n选择只影响新导入，已装游戏和存档留在原处</string>
+    <string name="media_missing">请插回存有「%1$s」的卡并刷新。如果文件已删除，请重新导入两个文件</string>
 </resources>

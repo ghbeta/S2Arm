@@ -143,10 +143,7 @@ final class LibraryShelf extends FrameLayout {
         emptyBox.setGravity(Gravity.CENTER_HORIZONTAL);
         empty = text(context, 18, Typeface.BOLD, 0xFFFFFFFF);
         empty.setGravity(Gravity.CENTER);
-        File[] media = context.getExternalMediaDirs();
-        String folder = ImportFolder.shown(media == null || media.length == 0 ? null : media[0],
-            android.os.Environment.getExternalStorageDirectory(), context.getPackageName());
-        empty.setText(context.getString(R.string.library_empty) + "\n" + context.getString(R.string.library_empty_hint, folder));
+        showImportFolder(new GameMedia(context).root());
         empty.setLineSpacing(6 * dp, 1);
         emptyBox.addView(empty, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout actions = new LinearLayout(context);
@@ -204,6 +201,13 @@ final class LibraryShelf extends FrameLayout {
     }
 
     private void countControllers() { controllerCount.setText(String.valueOf(ControllerList.names().size())); }
+
+    void showImportFolder(File media) {
+        Context context = getContext();
+        String folder = ImportFolder.shown(media, android.os.Environment.getExternalStorageDirectory(), context.getPackageName());
+        String hint = media == null ? context.getString(R.string.media_offline) : context.getString(R.string.library_empty_hint, folder);
+        empty.setText(context.getString(R.string.library_empty) + "\n" + hint);
+    }
 
     /** 这款能不能直接玩：false = 缺游戏数据（game.img 不见了），状态点变黄；子视图下标固定 3 是点（card()）。 */
     void setReady(String titleId, boolean ready) {

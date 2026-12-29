@@ -381,6 +381,37 @@ public final class TwoFileImportTest {
         GameInstall.deleteTree(root.toFile());
     }
 
+    // 同一版本从另一块盘重导时，内容根、构建描述都没变，只有镜像位置变了。
+    static void sameVersionOnAnotherVolume() throws Exception {
+        Path root = Files.createTempDirectory("s2a-media-switch");
+        try {
+            File priv = root.resolve("private").toFile(), games = new File(priv, "games");
+            File primary = root.resolve("phone").toFile(), card = root.resolve("card").toFile();
+            for (File media : List.of(primary, card)) {
+                File drop = TwoFileImport.dropDir(media);
+                drop.mkdirs();
+                Files.writeString(new File(drop, "Game.s2arm").toPath(), "ok " + PID_A + " 20000 one");
+                writeImg(new File(drop, "Game.img"), GID, PID_A, 20000);
+                scan(media, priv);
+                check(codes().equals("ok:Game.s2arm"), "同版本导入 " + media.getName() + "：" + codes());
+                check(boots(games), "同版本导入后可打开");
+            }
+            File game = new File(games, GID);
+            Path link = game.toPath().resolve(BootContract.readCurrent(game).revisionDir).resolve("game.img");
+            Path target = card.toPath().resolve("games/" + GID + "/game.img");
+            check(Files.readSymbolicLink(link).equals(target), "换卷重导同版本后链接指向卡上镜像");
+            Files.move(primary.toPath(), root.resolve("old-volume"));
+            check(boots(games), "原卷离线，已迁到卡上的游戏仍能打开");
+            Files.move(card.toPath(), root.resolve("absent"));
+            try { BootContract.open(game); check(false, "拔卡后仍能打开"); }
+            catch (BootContract.ImageMissing expected) { check(expected.content.isDirectory(), "拔卡保留私有版本"); }
+            Files.move(root.resolve("absent"), card.toPath());
+            check(boots(games), "插回原卡恢复游戏");
+        } finally {
+            GameInstall.deleteTree(root.toFile());
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         // 下面各段的文件都是刚写的：钟往后拨 1 分钟，「.img 最后一次写入后安静 3 秒」不用真等（⑪ 专门测这一条）
         TwoFileImport.clock = () -> System.currentTimeMillis() + 60_000;
@@ -525,6 +556,7 @@ public final class TwoFileImportTest {
         GameInstall.deleteTree(root.toFile());
 
         stagedIsRenamed();
+        sameVersionOnAnotherVolume();
 
         // ⑧ pairMismatchCannotBoot：绕过拦截 / 负对照（照常拦截）各跑一遍，读数原文打出来
         System.out.println("—— pairMismatchCannotBoot（绕过 pair_mismatch 拦截）");

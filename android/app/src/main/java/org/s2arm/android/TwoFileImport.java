@@ -16,7 +16,7 @@ import java.util.Set;
 
 /**
  * 两件套导入（通用 App，与 iOS 同一份格式）：玩家把 &lt;名字&gt;.s2arm + &lt;名字&gt;.img 放进
- * getExternalMediaDirs()[0]/放这里导入/（文件管理器、电脑 USB 都看得到，App 读写免权限），App 启动 / 回前台时扫，在前台时轮询（GameLibrary.pollImports）：
+ * 所选卷的媒体目录/放这里导入/（文件管理器、电脑 USB 都看得到，App 读写免权限），App 启动 / 回前台时扫，在前台时轮询（GameLibrary.pollImports）：
  * 拷完（{@link #settled}）且和上次扫时不一样就扫，玩家拷完不用回前台 / 点刷新。还在拷的文件只看头判（{@link #copying}），不进解压。
  * 一对配上：.s2arm 由原生 s2a_s2arm_stage（runtime/src/pack_apply.c，与 iOS 共用解压 / IMG 目录表）流式解进私有暂存目录并与 .img 配对；
  * .img 同卷改名到 &lt;media&gt;/games/&lt;程序号&gt;/game.img（不拷字节）；暂存目录按 A0 安装事务（GameInstall）装进 files/games/&lt;程序号&gt;/revisions/
@@ -90,7 +90,7 @@ final class TwoFileImport {
 
     static File dropDir(File media) { return new File(media, DROP); }
 
-    /** 扫一遍导入文件夹。media = getExternalMediaDirs()[0]，privateFiles = getFilesDir()。导入文件夹不在就建（玩家要看得到）。 */
+    /** 扫一遍导入文件夹。media 是本次导入的媒体目录，privateFiles = getFilesDir()。导入文件夹不在就建（玩家要看得到）。 */
     static void scan(File media, File privateFiles, Stager stager, GameInstall.Progress progress, Listener listener) {
         File drop = dropDir(media);
         if (!drop.isDirectory() && !drop.mkdirs()) return;
@@ -146,27 +146,13 @@ final class TwoFileImport {
 
     private static void install(File media, File privateFiles, File pack, File img, String with, File stage, String titleId,
             GameInstall.Progress progress, Listener listener) {
-        File gameDir = new File(new File(media, "games"), titleId), target = new File(gameDir, BootContract.IMAGE),
-            previous = new File(gameDir, BootContract.IMAGE + ".prev");
-        // 旧的 game.img 先改名留作退路：新的一对装不上时换回去，上一版照常能玩
-        boolean hadOld = target.exists();
-        if ((!gameDir.isDirectory() && !gameDir.mkdirs()) || (hadOld && !previous.delete() && previous.exists())
-                || (hadOld && !target.renameTo(previous)) || !img.renameTo(target)) {
-            if (hadOld && !target.exists()) previous.renameTo(target);
-            fail(listener, pack, with, Code.BAD_FILE, titleId, "不能把 " + img.getName() + " 挪到 " + target + "（与导入文件夹不在同一卷？）");
-            return;
-        }
+        File gameDir = new File(new File(media, "games"), titleId), target = new File(gameDir, BootContract.IMAGE);
         try {
-            GameInstall.Result installed = GameInstall.install(new File(privateFiles, "games"),
-                GameInstall.withImage(GameInstall.staged(stage), target), progress);   // 暂存目录与 games/ 同卷：核过就改名，不复制
-            if (installed.retiredTitleId != null) GameInstall.removeMediaFiles(new File(media, "games"), installed.retiredTitleId);
+            GameInstall.Result installed = GameInstall.installPair(new File(privateFiles, "games"), stage, img, target, progress);
             if (!pack.delete()) System.err.println("S2Arm: imported " + pack + " but could not delete it");
-            previous.delete();
             failed.remove(pack.getPath());
             listener.result(new Result(Code.OK, titleId, pack.getName(), ""), installed);
         } catch (GamePack.BadPack | BootContract.BadGame | IOException | RuntimeException error) {
-            if (!target.renameTo(img)) System.err.println("S2Arm: could not move " + target + " back to " + img);
-            if (hadOld) previous.renameTo(target);
             String message = String.valueOf(error.getMessage());
             boolean full = noSpace(error);
             // 装进游戏库这步写满：要的是暂存目录这么多，减去现在的可用空间；估算说够（别的进程同时在写）给 64 MiB

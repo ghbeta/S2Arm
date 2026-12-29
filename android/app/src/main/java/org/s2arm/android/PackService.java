@@ -138,10 +138,11 @@ public final class PackService extends Service {
 
     private void work() {
         File files = getFilesDir();
-        File media = getExternalMediaDirs()[0];
         PrintWriter log = null;
         try {
-            log = new PrintWriter(new java.io.OutputStreamWriter(new java.io.FileOutputStream(logFile(this)), StandardCharsets.UTF_8), true);
+            File media = new GameMedia(this).root();
+            if (media == null) throw new IOException(getString(R.string.media_offline));
+            log = new PrintWriter(new java.io.OutputStreamWriter(new java.io.FileOutputStream(new File(media, LOG)), StandardCharsets.UTF_8), true);
             PrintWriter out = log;
             long[] lastNote = {0};
             OnDevicePack.Listener listener = new OnDevicePack.Listener() {
@@ -259,6 +260,7 @@ public final class PackService extends Service {
 
     /** 出包日志的位置（媒体目录，与「放这里导入」同级）。 */
     static File logFile(Context context) {
-        return new File(context.getExternalMediaDirs()[0], LOG);
+        File media = new GameMedia(context).root();
+        return new File(media == null ? context.getFilesDir() : media, LOG);
     }
 }

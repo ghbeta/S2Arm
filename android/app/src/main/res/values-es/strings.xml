@@ -525,4 +525,10 @@
     <string name="gpu_readiness_system">Controlador del sistema</string>
     <string name="gpu_readiness_empty">Aún no hay perfil del dispositivo. Inicia un juego una vez y vuelve a abrir esto.</string>
     <string name="gpu_driver_known_bad">Aviso: %1$s es una versión con problemas conocidos (imagen a rayas o menús rotos en algunos teléfonos Adreno). Se ha importado igualmente; elige otro controlador si el juego se ve mal.</string>
+    <string name="media_internal">Almacenamiento interno</string>
+    <string name="media_offline">Inserta la tarjeta original o elige otra ubicación en los ajustes de la aplicación</string>
+    <string name="media_title">Almacenamiento de juegos…</string>
+    <string name="media_space">%1$s  ·  %2$s disponibles</string>
+    <string name="media_help">%1$s\n%2$s\n\nCopia aquí los archivos .s2arm e .img de la misma exportación para Android. Vuelve a la biblioteca para importarlos. Conserva una copia en el ordenador.\n\nLa ubicación se aplica a nuevas importaciones. Los juegos instalados y las partidas guardadas se quedan donde están.</string>
+    <string name="media_missing">Inserta la tarjeta que contiene %1$s y actualiza la lista. Si se han borrado los archivos, importa ambos de nuevo.</string>
 </resources>
